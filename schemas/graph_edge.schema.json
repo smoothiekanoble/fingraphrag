@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GraphEdgeRecord",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "edge_id",
+    "source",
+    "source_type",
+    "relation",
+    "target",
+    "target_type"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0" },
+    "edge_id": { "type": "string" },
+    "source": { "type": "string" },
+    "source_type": { "type": "string" },
+    "relation": { "type": "string" },
+    "target": { "type": "string" },
+    "target_type": { "type": "string" },
+    "provenance": { "type": "string" },
+    "source_cik": { "type": "string" },
+    "target_cik": { "type": "string" }
+  },
+  "additionalProperties": false
+}

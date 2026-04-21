@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EvaluationQuestionRecord",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "question_id",
+    "question",
+    "reasoning_type",
+    "target_entities"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0" },
+    "question_id": { "type": "string" },
+    "question": { "type": "string" },
+    "reasoning_type": { "type": "string" },
+    "target_entities": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "expected_answer": { "type": "string" },
+    "supporting_evidence": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "notes": { "type": "string" }
+  },
+  "additionalProperties": false
+}

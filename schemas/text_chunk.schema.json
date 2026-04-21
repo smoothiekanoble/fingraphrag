@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TextChunkRecord",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "chunk_id",
+    "company",
+    "ticker",
+    "cik",
+    "filing_type",
+    "filing_year",
+    "section",
+    "text",
+    "source_document"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0" },
+    "chunk_id": { "type": "string" },
+    "company": { "type": "string" },
+    "ticker": { "type": "string" },
+    "cik": { "type": "string" },
+    "filing_type": { "type": "string" },
+    "filing_year": { "type": "integer" },
+    "section": { "type": "string" },
+    "text": { "type": "string", "minLength": 1 },
+    "source_document": { "type": "string" }
+  },
+  "additionalProperties": false
+}
