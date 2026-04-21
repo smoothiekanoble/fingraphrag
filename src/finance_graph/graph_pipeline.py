@@ -1,6 +1,28 @@
+import re
 from collections import defaultdict, deque
 
 from finance_graph.utils import stable_id
+
+_EXCLUDED_CATEGORY_RELATIONS = frozenset({"metric_category", "risk_category"})
+_IDENTIFIER_QUERY_PATTERN = re.compile(
+    r"\b(cik|ticker|ticker symbol|stock symbol|cusip|isin|exchange listing|sec identifier)\b",
+    re.I,
+)
+
+
+def filter_edges_for_graph_traversal(edges: list[dict], question: str) -> list[dict]:
+    """Edge list for k-hop path construction only; graph edge records on disk unchanged."""
+    q = question or ""
+    allow_identifier_edges = bool(_IDENTIFIER_QUERY_PATTERN.search(q))
+    out: list[dict] = []
+    for edge in edges:
+        rel = edge.get("relation", "")
+        if rel in _EXCLUDED_CATEGORY_RELATIONS:
+            continue
+        if rel in ("has_cik", "has_ticker") and not allow_identifier_edges:
+            continue
+        out.append(edge)
+    return out
 
 
 def normalize_edges(rows: list[dict]) -> list[dict]:
