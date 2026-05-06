@@ -5,6 +5,8 @@ data/raw/external_benchmarks/
 data/processed/
 artifacts/reports/
 artifacts/eval/
+artifacts/retrieval/
+artifacts/results/
 
 # Hugging Face cache directories (local project variants)
 .cache/huggingface/
