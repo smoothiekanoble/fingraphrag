@@ -220,6 +220,8 @@ def flatten_eval_items(
                 "hop_count": it.get("hop_count"),
                 "document_relationship": it.get("document_relationship"),
                 "pattern": it.get("pattern"),
+                "entities": json.dumps(it.get("entities") or [], ensure_ascii=False),
+                "entity_types": json.dumps(it.get("entity_types") or [], ensure_ascii=False),
                 "parsed_years": json.dumps(it.get("parsed_years") or []),
                 "parsed_tickers": json.dumps(it.get("parsed_tickers") or []),
                 "parsed_source_files": json.dumps(it.get("parsed_source_files") or []),
