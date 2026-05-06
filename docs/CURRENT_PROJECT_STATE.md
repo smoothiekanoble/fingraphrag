@@ -1,0 +1,76 @@
+# Current Project State
+
+Concise handoff for future Cursor sessions and agents. **Authoritative scope** remains `PROJECT_CHARTER.md` (last updated **2026-05-05**).
+
+## Current branch
+
+`multihopqa-primary-benchmark` (local repo under the term-project folder; **no upstream** configured yet—verify with `git branch -vv` / `git remote -v` after you add a remote).
+
+## Primary benchmark
+
+**FinReflectKG-MultiHop** released QA JSON: [`finreflectkg/finreflectkg-multihopqa`](https://github.com/finreflectkg/finreflectkg-multihopqa) → `final_master_dataset.json` (555 questions; 290×2-hop, 265×3-hop). Imported copy: `data/raw/external_benchmarks/finreflectkg_multihop/final_master_dataset.json` (**gitignored**).
+
+## Primary evaluation goal
+
+**Evidence retrieval / evidence tracing** against **gold hop chunks** in `path_data` (not strict exact-match on the prose answer). Reference answers may **synthesize** across chunks.
+
+## Why this pivot happened
+
+Custom **path mining** on the 2024 FinReflectKG slice was structurally useful, but **custom NL question generation** proved unreliable for a primary benchmark. MultiHop already ships **curated** multi-hop Q/A plus **evidence chunks**.
+
+## Important interpretation
+
+MultiHop is a **multi-hop financial reasoning / evidence** benchmark, not pure extractive QA. **Primary metrics** should target **gold evidence unit recovery**; **answer-level** grading is **secondary** and mostly **manual / small-n**.
+
+## Built artifacts (do not delete)
+
+**MultiHop / eval prep (under `artifacts/` or `data/raw/`, gitignored):**
+
+- `data/raw/external_benchmarks/finreflectkg_multihop/final_master_dataset.json`
+- `artifacts/eval/multihopqa_eval_subset.json` (50-question balanced subset)
+- `artifacts/eval/multihopqa_evidence_eval_subset.json` + `multihopqa_evidence_eval_subset_review.csv`
+- `artifacts/reports/multihopqa_reference_inspection.{json,md}`
+- `artifacts/reports/multihopqa_evidence_eval_prep.{json,md}`
+
+**2024 FinReflectKG slice (supporting; gitignored `data/processed/`):**
+
+- `triples_2024.parquet`, `chunks_2024.parquet`, `edges_2024.parquet`, `nodes_2024.parquet`
+- `candidate_paths_2hop.parquet`, `candidate_paths_3hop_sample.parquet`, `question_candidate_paths_2024.parquet`
+
+**Scripts:** `scripts/import_inspect_multihopqa_benchmark.py`, `scripts/prepare_multihopqa_evidence_subset.py`, `scripts/generate_pilot_questions_2024.py` (slice-local pilot only; **not** primary benchmark).
+
+## Primary vs supporting
+
+| Primary | Supporting / extension |
+|--------|-------------------------|
+| FinReflectKG-MultiHop QA + gold chunks | 2024 all-company slice + mined candidate paths |
+| Evidence retrieval metrics | Optional slice-local pilots, KG ID alignment experiments |
+
+## What not to touch without explicit intent
+
+- Do **not** delete **imported MultiHop JSON**, the **50-question** subset, or the **evidence-eval** subset JSON.
+- Do **not** delete **2024 slice / candidate path** parquets.
+- Do **not** revert the benchmark pivot to **custom QA generation as primary**.
+- Do **not** reintroduce the **old heuristic SEC graph** or **13-question** set as the main eval.
+
+## Current non-goals
+
+Retrieval implementation, vector indexes, automated answer generation at scale, full benchmark **answer** evaluation runs, live news, stock prediction, GNN training, graph-denoising-as-main-experiment, production cloud deployment—unless the charter is explicitly revised.
+
+## Next immediate task
+
+**Manually spot-check** `artifacts/eval/multihopqa_evidence_eval_subset.json` (and the review CSV): confirm gold units align with questions, note any items for `manual_keep` / `manual_evidence_sufficient`.
+
+## Future task order
+
+1. Prepare / verify evidence subset (**done** by `prepare_multihopqa_evidence_subset.py`; now **human review**).
+2. Design **retrieval corpora** (chunk index schema, graph walk interfaces) aligned to gold keys `source_file` + `page_id` + `chunk_id`.
+3. Implement **text-only retrieval** baseline over 2024 (or full) chunks.
+4. Implement **KG-linked / path evidence** baseline (using slice edges/triples; fuzzy join to MultiHop filenames).
+5. Implement **hybrid graph-seeded** retrieval.
+6. Run **evidence retrieval metrics** (gold chunk recall, MRR, etc.).
+7. Optional: **qualitative** answer generation on a **small manual** subset only.
+
+## Git hygiene
+
+Project `.gitignore` covers `data/raw/`, `data/processed/`, `artifacts/reports/`, `artifacts/eval/`. **Commit** source (`scripts/`, `docs/`, `PROJECT_CHARTER.md`, `.gitignore`) when ready; **do not commit** large generated JSON/parquet.

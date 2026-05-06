@@ -1,0 +1,18 @@
+# Local data and generated outputs
+data/raw/
+# Explicit: external benchmark drops (also under data/raw/)
+data/raw/external_benchmarks/
+data/processed/
+artifacts/reports/
+artifacts/eval/
+
+# Hugging Face cache directories (local project variants)
+.cache/huggingface/
+**/.cache/huggingface/
+hf_cache/
+**/hf_cache/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyc
