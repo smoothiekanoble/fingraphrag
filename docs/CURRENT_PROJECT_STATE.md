@@ -2,6 +2,10 @@
 
 Concise handoff for future Cursor sessions and agents. **Authoritative scope** remains `PROJECT_CHARTER.md` (last updated **2026-05-05**).
 
+## Next phase (retrieval experiment design)
+
+The active design reference for the retrieval study is **`docs/RETRIEVAL_EXPERIMENT_DESIGN.md`** (corpus choice Option B, three systems, metrics, leakage rules). **After that doc is reviewed**, the first implementation steps should be: **(1)** build the full-555 MultiHop chunk corpus artifact, **(2)** implement the **text-only lexical baseline**—then oracle hybrid and metrics per the design doc.
+
 ## Current branch
 
 `multihopqa-primary-benchmark` (local repo under the term-project folder; **no upstream** configured yet—verify with `git branch -vv` / `git remote -v` after you add a remote).
@@ -63,13 +67,15 @@ Retrieval implementation, vector indexes, automated answer generation at scale, 
 
 ## Future task order
 
-1. Prepare / verify evidence subset (**done** by `prepare_multihopqa_evidence_subset.py`; now **human review**).
-2. Design **retrieval corpora** (chunk index schema, graph walk interfaces) aligned to gold keys `source_file` + `page_id` + `chunk_id`.
-3. Implement **text-only retrieval** baseline over 2024 (or full) chunks.
-4. Implement **KG-linked / path evidence** baseline (using slice edges/triples; fuzzy join to MultiHop filenames).
-5. Implement **hybrid graph-seeded** retrieval.
-6. Run **evidence retrieval metrics** (gold chunk recall, MRR, etc.).
-7. Optional: **qualitative** answer generation on a **small manual** subset only.
+1. Prepare / verify evidence subset (**done** by `prepare_multihopqa_evidence_subset.py`; optional **human review** of gold units).
+2. **Retrieval design** captured in `docs/RETRIEVAL_EXPERIMENT_DESIGN.md` (corpus Option B; oracle vs hybrid rules).
+3. Build **MultiHop corpus** parquet from all 555 questions (`chunks_full555`).
+4. Flatten **evidence-eval subset** to eval tables for batch runs.
+5. Implement **text-only lexical** baseline (BM25/TF-IDF).
+6. Implement **KG-linked oracle** evidence baseline (same output schema).
+7. Implement **hybrid** query expansion + same corpus/ranker.
+8. Implement **evidence metrics** and comparison report.
+9. Optional: **qualitative** answer generation on a **small manual** subset only.
 
 ## Git hygiene
 
