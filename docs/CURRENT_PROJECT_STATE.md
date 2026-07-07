@@ -2,6 +2,10 @@
 
 Concise handoff for future Cursor sessions and agents. **Authoritative scope** remains `PROJECT_CHARTER.md` (last updated **2026-05-05**).
 
+## 2026-07-07 autonomous GraphRAG result update
+
+On branch `codex/autonomous-graph-rag-proof`, the retrieval comparison now empirically supports the graph-seeded hybrid over a strengthened text-only TF-IDF baseline on the 50-question MultiHop evidence subset. The current k=20 headline metrics are: text-only recall **0.820**, hybrid graph-seeded recall **0.967**, KG-linked oracle recall **1.000**; all-gold recovery is **0.60**, **0.92**, and **1.00**, respectively. The paired hybrid-minus-text recall@20 delta is **+0.147** with bootstrap 95% CI **[0.090, 0.207]**. The hybrid is still not hidden-edge KG traversal; it is non-oracle graph-seeded lexical reranking using entity/path seeds and corpus ticker metadata.
+
 ## Next phase (retrieval experiment design)
 
 The active design reference for the retrieval study is **`docs/RETRIEVAL_EXPERIMENT_DESIGN.md`** (corpus choice Option B, three systems, metrics, leakage rules). **After that doc is reviewed**, the first implementation steps should be: **(1)** build the full-555 MultiHop chunk corpus artifact, **(2)** implement the **text-only lexical baseline**—then oracle hybrid and metrics per the design doc.

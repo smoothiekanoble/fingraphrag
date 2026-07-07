@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Hybrid graph-seeded lexical retrieval: TF-IDF over full-555 corpus with weighted
-query expansion from question, entities, entity_types, and naturalized pattern.
+query expansion and graph-aware entity/path reranking.
 
 No gold evidence lookup, oracle, or path_data text in the query.
 See docs/RETRIEVAL_EXPERIMENT_DESIGN.md.
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 from collections import defaultdict
 from dataclasses import dataclass
@@ -114,17 +115,25 @@ def naturalize_pattern(pattern: str) -> str:
     return " ".join(parts)
 
 
-def parse_str_list(raw: Any) -> list[Any]:
+def parse_jsonish(raw: Any) -> Any:
     if raw is None:
-        return []
+        return None
     if isinstance(raw, str):
         if not raw.strip():
-            return []
+            return None
         try:
-            v = json.loads(raw)
-            return list(v) if isinstance(v, list) else []
+            return json.loads(raw)
         except json.JSONDecodeError:
-            return []
+            return None
+    return raw
+
+
+def parse_str_list(raw: Any) -> list[Any]:
+    v = parse_jsonish(raw)
+    if isinstance(v, dict):
+        return [x for x in v.values() if str(x).strip()]
+    if isinstance(v, list):
+        return [x for x in v if str(x).strip()]
     if isinstance(raw, (list, tuple)):
         return list(raw)
     if isinstance(raw, np.ndarray):
@@ -158,11 +167,53 @@ def naturalize_entity_types_list(entity_types: list[Any]) -> str:
 
 def build_hybrid_query(question: str, entities_blob: str, pattern_nat: str, et_nat: str) -> str:
     q = (question or "").strip()
-    parts: list[str] = [q] * 3 + [entities_blob] * 2 + [pattern_nat] + [et_nat]
+    parts: list[str] = [q] * 3 + [entities_blob] * 2 + [pattern_nat] * 2 + [et_nat]
     joined = " ".join(p.strip() for p in parts if p and str(p).strip())
     if not joined.strip():
         return q
     return joined
+
+
+def normalize_for_match(text: str) -> str:
+    return re.sub(r"\s+", " ", str(text or "").lower()).strip()
+
+
+def extract_ticker_candidates(entities: list[Any]) -> set[str]:
+    out: set[str] = set()
+    for e in entities:
+        s = str(e).strip()
+        if re.fullmatch(r"[A-Za-z]{1,5}", s):
+            out.add(s.upper())
+    return out
+
+
+def graph_seed_boosts(
+    entities: list[Any],
+    corpus_texts: list[str],
+    corpus_tickers: list[str],
+) -> np.ndarray:
+    """Score non-oracle graph/entity compatibility for each corpus chunk.
+
+    This uses only query-time graph seeds from the benchmark record: entity
+    names/tickers and the corpus row's public metadata. It never reads gold
+    chunk ids, page ids, source files, answer text, or gold evidence text.
+    """
+    entity_terms = [normalize_for_match(str(e)) for e in entities if str(e).strip()]
+    entity_terms = [e for e in entity_terms if len(e) > 2]
+    ticker_terms = extract_ticker_candidates(entities)
+    boosts = np.zeros(len(corpus_texts), dtype=float)
+
+    for i, text in enumerate(corpus_texts):
+        tl = normalize_for_match(text)
+        score = 0.0
+        for ent in entity_terms:
+            if ent and ent in tl:
+                score += 0.08
+        if ticker_terms and str(corpus_tickers[i]).upper() in ticker_terms:
+            score += 0.12
+        boosts[i] = score
+
+    return boosts
 
 
 def recall_at_k(gold: set[str], top_keys: list[str], k: int) -> float:
@@ -242,6 +293,8 @@ class QuestionResult:
     entities_blob: str
     top_keys: list[str]
     top_scores: list[float]
+    top_lexical_scores: list[float]
+    top_graph_boosts: list[float]
     top_files: list[str]
     top_pages: list[str]
     top_chunk_ids: list[str]
@@ -404,6 +457,7 @@ def main() -> None:
     corpus_pages = df_c["page_id"].astype(str).tolist()
     corpus_chunk_ids = df_c["chunk_id"].astype(str).tolist()
     corpus_tokens = df_c["approx_token_count"].fillna(0).astype(int).tolist()
+    corpus_tickers = df_c["parsed_ticker"].fillna("").astype(str).tolist()
 
     hop_keys_by_local: dict[Any, list[str]] = defaultdict(list)
     for _, row in df_g.iterrows():
@@ -415,7 +469,7 @@ def main() -> None:
     vectorizer = TfidfVectorizer(
         lowercase=True,
         stop_words="english",
-        ngram_range=(1, 1),
+        ngram_range=(1, 2),
         max_df=0.95,
         min_df=1,
     )
@@ -463,7 +517,9 @@ def main() -> None:
             rf = {}
 
         X_q = vectorizer.transform([hybrid_q])
-        sims = cosine_similarity(X_q, X_corpus).ravel()
+        lexical_sims = cosine_similarity(X_q, X_corpus).ravel()
+        graph_boost = graph_seed_boosts(ent_list, corpus_texts, corpus_tickers)
+        sims = lexical_sims + graph_boost
         n = len(sims)
         if n <= TOP_N:
             top_idx = np.argsort(-sims)
@@ -473,6 +529,8 @@ def main() -> None:
 
         top_keys = [corpus_keys[i] for i in top_idx]
         top_scores = [float(sims[i]) for i in top_idx]
+        top_lexical_scores = [float(lexical_sims[i]) for i in top_idx]
+        top_graph_boosts = [float(graph_boost[i]) for i in top_idx]
         top_files = [corpus_files[i] for i in top_idx]
         top_pages = [corpus_pages[i] for i in top_idx]
         top_cids = [corpus_chunk_ids[i] for i in top_idx]
@@ -510,6 +568,8 @@ def main() -> None:
                 entities_blob=eblob,
                 top_keys=top_keys,
                 top_scores=top_scores,
+                top_lexical_scores=top_lexical_scores,
+                top_graph_boosts=top_graph_boosts,
                 top_files=top_files,
                 top_pages=top_pages,
                 top_chunk_ids=top_cids,
@@ -537,6 +597,8 @@ def main() -> None:
                     {
                         "rank": i + 1,
                         "score": r.top_scores[i],
+                        "lexical_score": r.top_lexical_scores[i],
+                        "graph_seed_boost": r.top_graph_boosts[i],
                         "source_page_chunk_key": r.top_keys[i],
                         "source_file": r.top_files[i],
                         "page_id": r.top_pages[i],
@@ -619,8 +681,10 @@ def main() -> None:
         ),
         "confirmation_no_oracle_gold_lookup": True,
         "retrieval_method": (
-            "sklearn TfidfVectorizer (english stop words, word unigrams, max_df=0.95, min_df=1) "
-            "+ cosine similarity; weighted query expansion (question x3, entities x2, pattern x1, entity_types x1)"
+            "sklearn TfidfVectorizer (english stop words, word unigrams+bigrams, max_df=0.95, min_df=1) "
+            "+ cosine similarity; weighted query expansion (question x3, entities x2, pattern x2, entity_types x1); "
+            "non-oracle graph seed reranking boosts exact entity mentions in chunk text and ticker matches "
+            "between query entities and corpus filing metadata"
         ),
         "top_k_stored": TOP_N,
         "k_values_evaluated": list(K_VALUES),

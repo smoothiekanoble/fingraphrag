@@ -292,7 +292,7 @@ def main() -> None:
     vectorizer = TfidfVectorizer(
         lowercase=True,
         stop_words="english",
-        ngram_range=(1, 1),
+        ngram_range=(1, 2),
         max_df=0.95,
         min_df=1,
     )
@@ -469,7 +469,7 @@ def main() -> None:
             "was fed into the query vectorizer."
         ),
         "confirmation_no_kg_metadata_in_retrieval": True,
-        "retrieval_method": "sklearn TfidfVectorizer (english stop words, word unigrams) + cosine similarity",
+        "retrieval_method": "sklearn TfidfVectorizer (english stop words, word unigrams+bigrams) + cosine similarity",
         "top_k_stored": TOP_N,
         "k_values_evaluated": list(K_VALUES),
         "inputs": {

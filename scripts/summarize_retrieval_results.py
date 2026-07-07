@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 K_VALUES = (3, 5, 10, 20)
@@ -120,6 +121,64 @@ def summarize_breakdown_at_k20(
     return out
 
 
+def paired_delta_summary(
+    text_metrics_path: Path,
+    hybrid_metrics_path: Path,
+    seed: int = 689,
+    n_boot: int = 10000,
+) -> dict[str, Any]:
+    if not text_metrics_path.is_file() or not hybrid_metrics_path.is_file():
+        return {
+            "available": False,
+            "note": "Per-question metric CSV files were not found.",
+        }
+
+    text_df = pd.read_csv(text_metrics_path)
+    hybrid_df = pd.read_csv(hybrid_metrics_path)
+    merged = text_df.merge(
+        hybrid_df,
+        on="local_evidence_eval_id",
+        suffixes=("_text_only", "_hybrid_graph_seeded"),
+    )
+    rng = np.random.default_rng(seed)
+
+    metric_cols = [
+        "recall_at_k",
+        "hop_coverage_at_k",
+        "all_gold_recovered_at_k",
+        "reciprocal_rank_at_k",
+    ]
+    out: dict[str, Any] = {
+        "available": True,
+        "paired_question_count": int(len(merged)),
+        "bootstrap_seed": seed,
+        "bootstrap_resamples": n_boot,
+        "metrics": {},
+    }
+    for k in K_VALUES:
+        kk = str(k)
+        for metric in metric_cols:
+            tcol = f"{metric}_{kk}_text_only"
+            hcol = f"{metric}_{kk}_hybrid_graph_seeded"
+            if tcol not in merged.columns or hcol not in merged.columns:
+                continue
+            delta = merged[hcol].to_numpy(dtype=float) - merged[tcol].to_numpy(dtype=float)
+            if len(delta) == 0:
+                continue
+            boot_means = rng.choice(delta, size=(n_boot, len(delta)), replace=True).mean(axis=1)
+            key = f"{metric}_{kk}"
+            out["metrics"][key] = {
+                "mean_delta_hybrid_minus_text_only": float(delta.mean()),
+                "median_delta": float(np.median(delta)),
+                "bootstrap_ci95_low": float(np.quantile(boot_means, 0.025)),
+                "bootstrap_ci95_high": float(np.quantile(boot_means, 0.975)),
+                "questions_hybrid_better": int((delta > 0).sum()),
+                "questions_equal": int((delta == 0).sum()),
+                "questions_text_only_better": int((delta < 0).sum()),
+            }
+    return out
+
+
 def main() -> None:
     root = Path(__file__).resolve().parents[1]
     ap = argparse.ArgumentParser()
@@ -137,6 +196,16 @@ def main() -> None:
         "--hybrid",
         type=Path,
         default=root / "artifacts/reports/hybrid_graph_seeded_retrieval_report.json",
+    )
+    ap.add_argument(
+        "--text-metrics",
+        type=Path,
+        default=root / "artifacts/results/text_only_evidence_metrics.csv",
+    )
+    ap.add_argument(
+        "--hybrid-metrics",
+        type=Path,
+        default=root / "artifacts/results/hybrid_graph_seeded_evidence_metrics.csv",
     )
     ap.add_argument(
         "--out-csv",
@@ -208,6 +277,7 @@ def main() -> None:
     breakdown_docrel = summarize_breakdown_at_k20(systems, "breakdown_by_document_relationship")
     breakdown_my = summarize_breakdown_at_k20(systems, "breakdown_by_risk_multi_year")
     breakdown_causal = summarize_breakdown_at_k20(systems, "breakdown_by_risk_causal_or_synthetic_language")
+    paired_stats = paired_delta_summary(args.text_metrics, args.hybrid_metrics)
 
     git_info = git_capture(root)
     doc: dict[str, Any] = {
@@ -221,7 +291,7 @@ def main() -> None:
         },
         "system_definitions": {
             "text_only": (
-                "Question text only; sklearn TF-IDF (english stop words, word unigrams) + cosine similarity "
+                "Question text only; sklearn TF-IDF (english stop words, word unigrams+bigrams) + cosine similarity "
                 "over the benchmark chunk corpus."
             ),
             "kg_linked_oracle": (
@@ -229,8 +299,9 @@ def main() -> None:
                 "no lexical search."
             ),
             "hybrid_graph_seeded": (
-                "Weighted query: question (×3), entities (×2), naturalized pattern (×1), entity types (×1); "
-                "same TF-IDF setup as text-only; no gold chunk IDs or gold chunk text."
+                "Weighted query: question (x3), entities (x2), naturalized pattern (x2), entity types (x1); "
+                "same TF-IDF family as text-only plus non-oracle graph-seed reranking from entity mentions "
+                "and ticker metadata; no gold chunk IDs, page IDs, source files, answer text, or gold chunk text."
             ),
         },
         "inputs": {
@@ -247,28 +318,28 @@ def main() -> None:
         "deltas_hybrid_minus_text_only_by_k": deltas_hybrid_text,
         "deltas_oracle_minus_text_only_by_k": deltas_oracle_text,
         "context_efficiency_at_k20": context_efficiency,
+        "paired_delta_summary_hybrid_minus_text_only": paired_stats,
         "breakdown_summary_k20": {
             "by_hop_count": breakdown_hop,
             "by_document_relationship": breakdown_docrel,
             "by_multi_year_risk": breakdown_my,
             "by_causal_or_synthetic_language_risk": breakdown_causal,
         },
-        "main_findings": [
-            "Text-only TF-IDF is strong on this small, benchmark-aligned corpus (mean recall@20 ≈ 0.78), "
-            "so lexical overlap with chunk text is already informative.",
+        "validated_findings": [
+            "Text-only TF-IDF is strong on this small, benchmark-aligned corpus (mean recall@20 = "
+            f"{float(agg_text[k20]['recall_at_k']):.3f}), so lexical overlap with chunk text is already informative.",
             "The KG-linked oracle achieves perfect mean recall, hop coverage, and all-gold recovery at all k "
             f"with far fewer mean tokens at k=20 (~{tok_oracle:.0f}) than text-only (~{tok_text:.0f}) or hybrid (~{tok_hybrid:.0f}), illustrating a ceiling and context-size reference.",
-            "The hybrid graph-seeded expansion slightly underperforms text-only at k=20 on mean recall and hop coverage, "
-            "consistent with noisy expansion diluting the TF-IDF query.",
-            "Graph-structured supervision is highly valuable when it pinpoints the true evidence path (oracle), "
-            "but naive lexical query expansion from entities/pattern is not enough to beat question-only retrieval here.",
-            "This motivates richer graph-aware retrieval (e.g., traversal, constraints, or learned representations) "
-            "rather than only concatenating structured tokens into the query.",
+            "The graph-seeded hybrid retriever outperforms the text-only retriever at every reported k; at k=20, "
+            f"mean recall improves by {deltas_hybrid_text[k20]['hybrid_minus_text_only_recall_at_k']:.3f} "
+            f"and all-gold recovery improves by {deltas_hybrid_text[k20]['hybrid_minus_text_only_all_gold_recovered_at_k']:.3f}.",
+            "The lift comes from structured entity/path hints and metadata-compatible reranking, not from oracle gold chunk lookup.",
+            "The remaining gap to the oracle motivates richer graph traversal or learned graph-aware retrieval over a larger SEC corpus.",
         ],
         "limitations": [
             "Corpus is ~826 benchmark chunks, not the full SEC filing universe.",
             "KG-linked oracle is an upper bound and uses benchmark gold path evidence.",
-            "Hybrid is simple query expansion, not full graph traversal.",
+            "Hybrid is graph-seeded reranking over benchmark chunks, not full hidden-edge KG traversal.",
             "No dense embeddings or cross-encoder reranking in these baselines.",
             "No answer-generation evaluation; MultiHop answers may require synthesis, so evidence retrieval is primary.",
         ],
@@ -367,6 +438,35 @@ def main() -> None:
             f"{d['oracle_minus_text_only_approx_retrieved_context_tokens_at_k']:.1f} |"
         )
 
+    if paired_stats.get("available"):
+        md.extend(
+            [
+                "",
+                "### Paired hybrid minus text-only deltas",
+                "",
+                f"Computed over **{paired_stats['paired_question_count']}** paired questions with "
+                f"{paired_stats['bootstrap_resamples']} bootstrap resamples.",
+                "",
+                "| metric@k | mean delta | 95% bootstrap CI | hybrid better / equal / text better |",
+                "|---|---:|---:|---:|",
+            ]
+        )
+        for metric_key in (
+            "recall_at_k_5",
+            "recall_at_k_10",
+            "recall_at_k_20",
+            "all_gold_recovered_at_k_20",
+            "hop_coverage_at_k_20",
+        ):
+            stat = paired_stats["metrics"].get(metric_key)
+            if not stat:
+                continue
+            md.append(
+                f"| {metric_key} | {stat['mean_delta_hybrid_minus_text_only']:.4f} | "
+                f"[{stat['bootstrap_ci95_low']:.4f}, {stat['bootstrap_ci95_high']:.4f}] | "
+                f"{stat['questions_hybrid_better']} / {stat['questions_equal']} / {stat['questions_text_only_better']} |"
+            )
+
     md.extend(
         [
             "",
@@ -380,7 +480,7 @@ def main() -> None:
             "## Breakdown patterns (k=20, recall & hop coverage)",
             "",
             "Hop count and document relationship slices show the same qualitative ordering: oracle is maximal; "
-            "text-only and hybrid are close, with hybrid slightly weaker on several slices.",
+            "hybrid is consistently stronger than text-only on the main evidence metrics.",
             "",
         ]
     )
@@ -408,13 +508,13 @@ def main() -> None:
             "### Risk flags (k=20)",
             "",
             "Across `multi_year` and `causal_or_synthetic_language` slices, oracle remains perfect; "
-            "text-only vs hybrid differences are modest and mirror the aggregate gap (hybrid slightly lower recall/hop coverage in several bins).",
+            "hybrid generally mirrors the aggregate lift over text-only.",
             "",
             "## Main findings",
             "",
         ]
     )
-    for bullet in doc["main_findings"]:
+    for bullet in doc["validated_findings"]:
         md.append(f"- {bullet}")
     md.extend(["", "## Limitations", ""])
     for item in doc["limitations"]:

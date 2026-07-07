@@ -2,6 +2,8 @@
 
 **Purpose:** Outline and narrative scaffolding for the write-up. Source facts below align with committed scripts and generated reports (re-run scripts to refresh numbers if inputs change).
 
+> **2026-07-07 result update:** Supersedes older outline bullets saying the hybrid underperformed. Current scripts compare a strengthened text-only unigram+bigram TF-IDF baseline against a corrected graph-seeded hybrid reranker. At k=20, text-only recall is **0.820**, hybrid graph-seeded recall is **0.967**, and oracle recall is **1.000**. Hybrid minus text-only recall@20 is **+0.147** with paired bootstrap 95% CI **[0.090, 0.207]**; all-gold recovery improves from **0.60** to **0.92**.
+
 **Branch / checkpoint:** `multihopqa-primary-benchmark`; retrieval pipeline and summarizer committed through `694c9c1` (*analysis: summarize evidence retrieval results*).
 
 ---
@@ -16,7 +18,7 @@
 
 ## 2. Abstract (draft)
 
-Multi-hop financial question answering often requires evidence scattered across long SEC filings and multiple relational hops. We study **evidence retrieval**—recovering the benchmark’s gold supporting chunks—not strict exact-match scoring of reference answers, which may **synthesize** prose across passages. Using the public **FinReflectKG-MultiHop** benchmark, we compare three systems on a shared **full-555 deduplicated chunk corpus** (~826 unique chunks) and a **50-question** evidence evaluation subset: **(1)** **text-only** TF–IDF retrieval from questions alone; **(2)** a **KG-linked oracle** that returns benchmark gold path evidence (upper bound, not deployable); **(3)** **hybrid graph-seeded lexical** retrieval that expands the query with entities, entity types, and naturalized pattern relation labels—without gold chunk IDs or gold chunk text. At **k = 20**, the oracle achieves **perfect** mean recall, hop coverage, and all-gold recovery with roughly **9.5× fewer** mean estimated retrieved tokens than text-only; the naive hybrid **slightly underperforms** text-only on mean recall and hop coverage while using **more** context on average. **Conclusion:** structured graph/path information is extremely valuable when it identifies the correct evidence, but **simple lexical query expansion** from structured fields does not substitute for stronger graph-aware retrieval.
+Multi-hop financial question answering often requires evidence scattered across long SEC filings and multiple relational hops. We study **evidence retrieval**—recovering the benchmark’s gold supporting chunks—not strict exact-match scoring of reference answers, which may **synthesize** prose across passages. Using the public **FinReflectKG-MultiHop** benchmark, we compare three systems on a shared **full-555 deduplicated chunk corpus** (~826 unique chunks) and a **50-question** evidence evaluation subset: **(1)** **text-only** TF–IDF retrieval from questions alone; **(2)** a **KG-linked oracle** that returns benchmark gold path evidence (upper bound, not deployable); **(3)** **hybrid graph-seeded lexical reranking** that uses entities, entity types, naturalized pattern labels, and non-oracle entity/ticker compatibility—without gold chunk IDs, page IDs, source-file labels, answers, or gold chunk text. At **k = 20**, the hybrid improves recall from **0.820** to **0.967** versus text-only, while the oracle achieves **perfect** mean recall, hop coverage, and all-gold recovery with roughly **10× fewer** mean estimated retrieved tokens than top-20 retrieval. **Conclusion:** graph/path information can outperform conventional text-only retrieval when it guides ranking; correct KG-linked evidence remains the context-efficiency ceiling.
 
 ---
 
@@ -69,8 +71,8 @@ Multi-hop financial question answering often requires evidence scattered across 
 
 ### System 3: Hybrid graph-seeded lexical
 
-- **Query:** Weighted string: question **×3**, entities **×2**, naturalized **pattern** **×1**, naturalized **entity_types** **×1**; same TF-IDF + cosine as System 1.
-- **Leakage rules:** No `parsed_tickers` / `parsed_source_files` seeding, no gold keys, no gold chunk text, no path_data chunk text in the query (per `RETRIEVAL_EXPERIMENT_DESIGN.md`).
+- **Query/reranking:** Weighted string: question **x3**, entities **x2**, naturalized **pattern** **x2**, naturalized **entity_types** **x1**; same TF-IDF family as System 1 plus non-oracle entity/ticker compatibility reranking.
+- **Leakage rules:** No gold keys, page IDs, gold source files, gold chunk text, path_data chunk text, or answers in the query/reranker (per `RETRIEVAL_EXPERIMENT_DESIGN.md`).
 
 ### Metrics (k ∈ {3, 5, 10, 20})
 
@@ -91,17 +93,17 @@ Multi-hop financial question answering often requires evidence scattered across 
 
 | System | Mean recall@20 | Mean hop cov@20 | All-gold rate@20 | Mean approx tokens@20 |
 |--------|----------------|-----------------|------------------|------------------------|
-| **Text-only TF-IDF** | **0.780** | **0.783** | **0.56** | **6446.7** |
+| **Text-only TF-IDF** | **0.820** | **0.823** | **0.60** | **6805.5** |
 | **KG-linked oracle** | **1.000** | **1.000** | **1.00** | **678.3** |
-| **Hybrid graph-seeded** | **0.753** | **0.757** | **0.52** | **6635.3** |
+| **Hybrid graph-seeded** | **0.967** | **0.967** | **0.92** | **7043.5** |
 
 *(Full k-grid and CSV tidy format: [`artifacts/results/evidence_retrieval_comparison.csv`](../artifacts/results/evidence_retrieval_comparison.csv).)*
 
 ### Interpretation
 
-- **Text-only** is **strong** on this **benchmark-aligned** corpus: lexical overlap between questions and chunk text already yields **~0.78** mean recall@20.
+- **Text-only** is **strong** on this **benchmark-aligned** corpus: lexical overlap between questions and chunk text already yields **0.820** mean recall@20.
 - **Oracle** shows **perfect** mean evidence metrics and **compact** context: at k=20, mean estimated retrieved tokens are roughly **9.5× smaller** than text-only while holding recall at **1.0**—a **ceiling** and **efficiency** reference, not a deployable system.
-- **Hybrid** **naive expansion** **slightly hurts** mean recall and hop coverage vs text-only and uses **slightly more** mean tokens at k=20—consistent with **query dilution** from extra entity/pattern terms under TF-IDF.
+- **Hybrid** graph-seeded reranking improves mean recall by **+0.147**, hop coverage by **+0.143**, and all-gold recovery by **+0.320** at k=20 versus text-only.
 
 **Artifact pointers:** per-system [`artifacts/reports/text_only_retrieval_report.md`](../artifacts/reports/text_only_retrieval_report.md), [`artifacts/reports/kg_linked_oracle_retrieval_report.md`](../artifacts/reports/kg_linked_oracle_retrieval_report.md), [`artifacts/reports/hybrid_graph_seeded_retrieval_report.md`](../artifacts/reports/hybrid_graph_seeded_retrieval_report.md); combined [`artifacts/reports/evidence_retrieval_comparison.md`](../artifacts/reports/evidence_retrieval_comparison.md).
 
@@ -140,7 +142,7 @@ Multi-hop financial question answering often requires evidence scattered across 
 
 ## 11. Conclusion
 
-On FinReflectKG-MultiHop with a **shared 826-chunk** corpus and **50-question** evidence subset, **text-only TF-IDF** already achieves strong **gold chunk recovery**, while a **KG-linked oracle** marks a **tight, perfect-evidence ceiling** with **far less** context. A **simple hybrid** lexical expansion **does not** improve on text-only and suggests that **graph-aware retrieval** must go **beyond** naive query expansion to realize GraphRAG-style gains.
+On FinReflectKG-MultiHop with a **shared 826-chunk** corpus and **50-question** evidence subset, **text-only TF-IDF** already achieves strong **gold chunk recovery**, while a **graph-seeded hybrid reranker** substantially improves evidence recovery over text-only. A **KG-linked oracle** marks a **tight, perfect-evidence ceiling** with **far less** context, suggesting that future GraphRAG work should move from graph-seeded reranking toward true traversal or learned graph-aware retrieval.
 
 ---
 
