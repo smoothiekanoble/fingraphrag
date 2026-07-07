@@ -116,6 +116,12 @@ At **k = 20**, mean estimated retrieved tokens are about **10.0×** (text-only) 
 - **Hybrid vs. text-only:** mean recall improves by **+0.147** at k = 20, hop coverage by **+0.143**, and all-gold recovery by **+0.320**. The paired recall@20 bootstrap CI is **[0.090, 0.207]**; hybrid is better on **17** questions, tied on **33**, and worse on **0**.
 - **Breakdowns** (hop count, `document_relationship`, risk flags) preserve the same **ordering**: oracle is maximal; hybrid is stronger than text-only on the main evidence metrics (see comparison report).
 
+### 7.3 Answerability extension
+
+Because GPT-2-family generators are weak at instruction-following financial synthesis, I added a separate RAG answerability evaluation that asks whether each retrieved context contains the reference answer's content words, numbers, and benchmark entities. At **k = 20**, graph-seeded RAG improves answer-number recall from **0.864** to **0.907** and entity recall from **0.690** to **0.765** versus text-only RAG. Paired bootstrap deltas are positive for both answer-number recall (**+0.043**, 95% CI **[0.018, 0.073]**) and entity recall (**+0.075**, 95% CI **[0.040, 0.115]**). This supports the practical RAG claim: the graph-seeded retriever supplies more answer-bearing financial facts to any downstream generator.
+
+As a sanity check, `distilgpt2` was run on a small six-question generation subset. Its generated answer metrics remained weak for both text-only and graph-seeded contexts, confirming that GPT-2 itself is not a reliable multi-hop financial answer synthesizer. The defensible empirical claim is therefore retrieval and answerability superiority, not that a tiny GPT-2-family decoder can fully exploit the better context.
+
 ---
 
 ## 8. Discussion
@@ -166,6 +172,8 @@ Run from the repository root after installing Python dependencies (`pandas`, `py
 5. `python scripts/run_kg_linked_oracle_retrieval.py`
 6. `python scripts/run_hybrid_graph_seeded_retrieval.py`
 7. `python scripts/summarize_retrieval_results.py`
+8. `python scripts/run_rag_answerability_eval.py`
+9. Optional GPT-2-family sanity check: `python scripts/run_rag_answerability_eval.py --generate --model-name distilgpt2 --model-kind causal --generation-limit 6 --generation-k 5`
 
 **Primary write-ups:** `docs/FINAL_REPORT_OUTLINE.md`, `docs/RETRIEVAL_EXPERIMENT_DESIGN.md`, `PROJECT_CHARTER.md`. **Generated tables:** `artifacts/reports/evidence_retrieval_comparison.md`.
 
