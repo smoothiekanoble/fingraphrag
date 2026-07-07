@@ -120,7 +120,7 @@ At **k = 20**, mean estimated retrieved tokens are about **10.0×** (text-only) 
 
 Because GPT-2-family generators are weak at instruction-following financial synthesis, I added a separate RAG answerability evaluation that asks whether each retrieved context contains the reference answer's content words, numbers, and benchmark entities. At **k = 20**, graph-seeded RAG improves answer-number recall from **0.864** to **0.907** and entity recall from **0.690** to **0.765** versus text-only RAG. Paired bootstrap deltas are positive for both answer-number recall (**+0.043**, 95% CI **[0.018, 0.073]**) and entity recall (**+0.075**, 95% CI **[0.040, 0.115]**). This supports the practical RAG claim: the graph-seeded retriever supplies more answer-bearing financial facts to any downstream generator.
 
-As a sanity check, `distilgpt2` was run on a small six-question generation subset. Its generated answer metrics remained weak for both text-only and graph-seeded contexts, confirming that GPT-2 itself is not a reliable multi-hop financial answer synthesizer. The defensible empirical claim is therefore retrieval and answerability superiority, not that a tiny GPT-2-family decoder can fully exploit the better context.
+As a sanity check, `distilgpt2` was run on a small six-question generation subset. Its generated answer metrics remained weak for both text-only and graph-seeded contexts, confirming that GPT-2 itself is not a reliable multi-hop financial answer synthesizer. A stronger small open instruction model, `Qwen/Qwen2.5-0.5B-Instruct`, did show a generated-answer lift on the same style of small subset: generated token F1 improved from **0.053** to **0.103**, and generated number recall improved from **0.075** to **0.298** with graph-seeded context. Because this is only six questions, the defensible headline remains retrieval and answerability superiority, with generated-answer results treated as supporting evidence rather than the primary statistical claim.
 
 ---
 
@@ -174,6 +174,7 @@ Run from the repository root after installing Python dependencies (`pandas`, `py
 7. `python scripts/summarize_retrieval_results.py`
 8. `python scripts/run_rag_answerability_eval.py`
 9. Optional GPT-2-family sanity check: `python scripts/run_rag_answerability_eval.py --generate --model-name distilgpt2 --model-kind causal --generation-limit 6 --generation-k 5`
+10. Optional small instruction-model generation check: `python scripts/run_rag_answerability_eval.py --generate --model-name Qwen/Qwen2.5-0.5B-Instruct --model-kind causal --generation-limit 6 --generation-k 5 --max-input-tokens 1800 --max-new-tokens 96`
 
 **Primary write-ups:** `docs/FINAL_REPORT_OUTLINE.md`, `docs/RETRIEVAL_EXPERIMENT_DESIGN.md`, `PROJECT_CHARTER.md`. **Generated tables:** `artifacts/reports/evidence_retrieval_comparison.md`.
 

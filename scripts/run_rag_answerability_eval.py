@@ -296,6 +296,18 @@ def generate_answer(
         "Financial evidence:\n"
         f"{clipped_context}\n\nQuestion: {question}\nA concise answer from the evidence is:"
     )
+    if getattr(tokenizer, "chat_template", None):
+        messages = [
+            {
+                "role": "system",
+                "content": "Answer financial questions concisely using only the provided evidence.",
+            },
+            {
+                "role": "user",
+                "content": f"Evidence:\n{clipped_context}\n\nQuestion: {question}\nAnswer:",
+            },
+        ]
+        prompt = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
     inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=max_input_tokens)
     output = model.generate(
         **inputs,

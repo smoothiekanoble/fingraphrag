@@ -106,6 +106,7 @@ Multi-hop financial question answering often requires evidence scattered across 
 - **Hybrid** graph-seeded reranking improves mean recall by **+0.147**, hop coverage by **+0.143**, and all-gold recovery by **+0.320** at k=20 versus text-only.
 - **Answerability extension:** at k=20, graph-seeded RAG improves answer-number recall in retrieved context from **0.864** to **0.907** and entity recall from **0.690** to **0.765**. Bootstrap CIs for hybrid-minus-text are positive for both number recall (**[0.018, 0.073]**) and entity recall (**[0.040, 0.115]**).
 - **GPT-2-family sanity:** `distilgpt2` generation on a small subset remains weak for both systems, so the strong claim should be retrieval/answerability superiority, not tiny-GPT-2 synthesis quality.
+- **Small instruction-model sanity:** `Qwen/Qwen2.5-0.5B-Instruct` on a six-question subset improves generated token F1 from **0.053** to **0.103** and generated number recall from **0.075** to **0.298** when given graph-seeded context instead of text-only context. Treat this as supporting, small-n evidence.
 
 **Artifact pointers:** per-system [`artifacts/reports/text_only_retrieval_report.md`](../artifacts/reports/text_only_retrieval_report.md), [`artifacts/reports/kg_linked_oracle_retrieval_report.md`](../artifacts/reports/kg_linked_oracle_retrieval_report.md), [`artifacts/reports/hybrid_graph_seeded_retrieval_report.md`](../artifacts/reports/hybrid_graph_seeded_retrieval_report.md); combined [`artifacts/reports/evidence_retrieval_comparison.md`](../artifacts/reports/evidence_retrieval_comparison.md).
 
@@ -175,6 +176,7 @@ On FinReflectKG-MultiHop with a **shared 826-chunk** corpus and **50-question** 
 7. `python scripts/summarize_retrieval_results.py` — `evidence_retrieval_comparison.{csv,json,md}`.
 8. `python scripts/run_rag_answerability_eval.py` — answerability metrics over retrieved contexts.
 9. Optional: `python scripts/run_rag_answerability_eval.py --generate --model-name distilgpt2 --model-kind causal --generation-limit 6 --generation-k 5` — GPT-2-family generation sanity check.
+10. Optional: `python scripts/run_rag_answerability_eval.py --generate --model-name Qwen/Qwen2.5-0.5B-Instruct --model-kind causal --generation-limit 6 --generation-k 5 --max-input-tokens 1800 --max-new-tokens 96` — small open instruction-model generation sanity check.
 
 **Committed references:** `PROJECT_CHARTER.md`, `docs/CURRENT_PROJECT_STATE.md`, `docs/RETRIEVAL_EXPERIMENT_DESIGN.md`, scripts under `scripts/`.
 
