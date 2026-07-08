@@ -8,6 +8,33 @@ On branch `codex/autonomous-graph-rag-proof`, the retrieval comparison now empir
 
 Answerability was added via `scripts/run_rag_answerability_eval.py`. At k=20, graph-seeded RAG improves answer-number recall in retrieved context from **0.864** to **0.907** and entity recall from **0.690** to **0.765** versus text-only RAG; paired bootstrap CIs are positive for both metrics. A small `distilgpt2` generation sanity check shows GPT-2-family decoding remains weak for synthesis, so the defensible claim is that GraphRAG supplies better multi-hop evidence and answer-bearing context than conventional text-only RAG. A small `Qwen/Qwen2.5-0.5B-Instruct` generation sanity check is more encouraging: on six questions, generated token F1 improves from **0.053** to **0.103** and generated number recall improves from **0.075** to **0.298** with graph-seeded context.
 
+## 2026-07-08 controlled GPT generation evaluation
+
+`scripts/run_gpt_rag_generation_comparison.py` now runs a controlled end-to-end generation comparison over the **50-question FinReflectKG-MultiHop evidence subset**. It compares four arms with the same prompt, generator, deterministic decoding, k, and context budget: closed-book, conventional text-only RAG, graph-seeded GraphRAG-style RAG, and oracle RAG. The completed headline run used **OpenAI Chat Completions / `gpt-4o-mini`**, temperature **0.0**, max generated tokens **80**, k **5**, and a **900 whitespace-token** context budget.
+
+Headline result: graph-seeded GraphRAG-style RAG improved **generated number recall** from **0.1688** for conventional text-only RAG to **0.2745**, a **62.7% relative lift**. The paired GraphRAG-minus-text-only delta is **+0.1058** with bootstrap 95% CI **[0.0337, 0.1879]** over 50 paired questions. Generated token F1 also improved from **0.1047** to **0.1581** with paired delta **+0.0534** and 95% CI **[0.0165, 0.0945]**. Oracle RAG remains a non-deployable upper bound with generated number recall **0.4506**.
+
+Safe resume bullet: **Built a GraphRAG-style financial QA system that improved generated number recall by 62.7% over conventional RAG using the same GPT-4o-mini generator.**
+
+Do not claim production-grade financial QA, full graph traversal, full SEC-corpus search, or global proof beyond this 50-question benchmark subset. The deployed non-oracle arm is graph-seeded lexical reranking, not learned graph traversal.
+
+Primary artifacts:
+
+- `artifacts/reports/gpt_rag_generation_comparison.md`
+- `artifacts/reports/gpt_rag_generation_comparison.json`
+- `artifacts/results/gpt_rag_generation_metrics.csv`
+- `artifacts/results/gpt_rag_generation_traces.csv`
+- `artifacts/reports/retrieval_leakage_audit.md`
+- `artifacts/reports/retrieval_ablation_report.md`
+
+Reproduction command:
+
+```powershell
+$env:OPENAI_API_KEY=[Environment]::GetEnvironmentVariable('OPENAI_API_KEY','User')
+$env:OPENAI_MODEL='gpt-4o-mini'
+python scripts/run_gpt_rag_generation_comparison.py --generator openai --limit 50 --k 5 --context-budget-tokens 900 --max-input-tokens 1400 --max-new-tokens 80 --cost-report-step-usd 0.005
+```
+
 ## Next phase (retrieval experiment design)
 
 The active design reference for the retrieval study is **`docs/RETRIEVAL_EXPERIMENT_DESIGN.md`** (corpus choice Option B, three systems, metrics, leakage rules). **After that doc is reviewed**, the first implementation steps should be: **(1)** build the full-555 MultiHop chunk corpus artifact, **(2)** implement the **text-only lexical baseline**—then oracle hybrid and metrics per the design doc.

@@ -4,7 +4,11 @@
 
 > **2026-07-07 result update:** Supersedes older outline bullets saying the hybrid underperformed. Current scripts compare a strengthened text-only unigram+bigram TF-IDF baseline against a corrected graph-seeded hybrid reranker. At k=20, text-only recall is **0.820**, hybrid graph-seeded recall is **0.967**, and oracle recall is **1.000**. Hybrid minus text-only recall@20 is **+0.147** with paired bootstrap 95% CI **[0.090, 0.207]**; all-gold recovery improves from **0.60** to **0.92**.
 
+> **2026-07-08 generation update:** Controlled GPT-4o-mini generation over the 50-question subset compares closed-book, text-only RAG, graph-seeded GraphRAG-style RAG, and oracle RAG with the same prompt, k=5, 900-token context budget, temperature 0.0, and max 80 generated tokens. GraphRAG improves generated number recall from **0.1688** to **0.2745** over text-only RAG (**62.7% relative lift**); paired delta **+0.1058**, bootstrap 95% CI **[0.0337, 0.1879]**. Generated token F1 improves from **0.1047** to **0.1581**; paired delta **+0.0534**, 95% CI **[0.0165, 0.0945]**.
+
 **Branch / checkpoint:** `multihopqa-primary-benchmark`; retrieval pipeline and summarizer committed through `694c9c1` (*analysis: summarize evidence retrieval results*).
+
+**Resume-safe bullet:** Built a GraphRAG-style financial QA system that improved generated number recall by **62.7%** over conventional RAG using the same **GPT-4o-mini** generator.
 
 ---
 
@@ -19,6 +23,8 @@
 ## 2. Abstract (draft)
 
 Multi-hop financial question answering often requires evidence scattered across long SEC filings and multiple relational hops. We study **evidence retrieval**—recovering the benchmark’s gold supporting chunks—not strict exact-match scoring of reference answers, which may **synthesize** prose across passages. Using the public **FinReflectKG-MultiHop** benchmark, we compare three systems on a shared **full-555 deduplicated chunk corpus** (~826 unique chunks) and a **50-question** evidence evaluation subset: **(1)** **text-only** TF–IDF retrieval from questions alone; **(2)** a **KG-linked oracle** that returns benchmark gold path evidence (upper bound, not deployable); **(3)** **hybrid graph-seeded lexical reranking** that uses entities, entity types, naturalized pattern labels, and non-oracle entity/ticker compatibility—without gold chunk IDs, page IDs, source-file labels, answers, or gold chunk text. At **k = 20**, the hybrid improves recall from **0.820** to **0.967** versus text-only, while the oracle achieves **perfect** mean recall, hop coverage, and all-gold recovery with roughly **10× fewer** mean estimated retrieved tokens than top-20 retrieval. **Conclusion:** graph/path information can outperform conventional text-only retrieval when it guides ranking; correct KG-linked evidence remains the context-efficiency ceiling.
+
+Controlled end-to-end generation with **GPT-4o-mini** adds a secondary answer-grounding result: at **k = 5**, graph-seeded RAG improves generated number recall from **0.1688** to **0.2745** versus text-only RAG (**62.7% relative lift**) on the same 50 questions. This is evidence-backed but benchmark-scoped; avoid claiming production QA accuracy, full graph traversal, or full SEC-corpus search.
 
 ---
 

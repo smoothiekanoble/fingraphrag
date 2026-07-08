@@ -2,6 +2,8 @@
 
 > **2026-07-07 result update:** The retrieval scripts now use a stronger text-only TF-IDF baseline (word unigrams+bigrams) and a corrected graph-seeded hybrid reranker that parses entity dictionaries and applies non-oracle entity/ticker compatibility boosts. The current generated comparison supersedes older prose below that described hybrid query expansion as underperforming. At k=20, text-only recall is **0.820**, hybrid graph-seeded recall is **0.967**, and the KG-linked oracle remains **1.000**. Hybrid minus text-only recall@20 is **+0.147** with a paired bootstrap 95% CI of **[0.090, 0.207]**; all-gold recovery improves from **0.60** to **0.92**.
 
+> **2026-07-08 generation update:** A controlled 50-question end-to-end generation comparison now uses the same **GPT-4o-mini** generator and prompt for closed-book, text-only RAG, graph-seeded GraphRAG-style RAG, and oracle RAG. At k=5 with a 900-token context budget, graph-seeded RAG improves generated number recall from **0.1688** to **0.2745** versus text-only RAG, a **62.7% relative lift**. The paired GraphRAG-minus-text-only delta is **+0.1058** with bootstrap 95% CI **[0.0337, 0.1879]**. Generated token F1 improves from **0.1047** to **0.1581** with paired delta **+0.0534** and 95% CI **[0.0165, 0.0945]**. The safe resume claim is: **Built a GraphRAG-style financial QA system that improved generated number recall by 62.7% over conventional RAG using the same GPT-4o-mini generator.**
+
 **Draft report** — Graph ML / GraphRAG term project  
 **Repository branch:** `multihopqa-primary-benchmark` (local; no upstream at last check).  
 **Note:** Numeric results summarize generated reports under `artifacts/reports/`; re-run the reproducibility pipeline if inputs change.
@@ -29,6 +31,8 @@ Corporate disclosures such as Form **10-K** reports are long, multi-entity, and 
 **Research question.** Under a **shared chunk corpus** and **shared gold evidence keys**, how do **text-only lexical retrieval**, a **gold-path oracle**, and **graph-seeded lexical expansion** compare on **evidence recovery** and **context size** for multi-hop financial QA?
 
 **Scope.** We do **not** claim results on full open-domain SEC search or on end-to-end **answer generation** quality; the primary evaluation target is **gold chunk recovery** and related traceability metrics, consistent with the project charter and benchmark design.
+
+**Generation extension.** The final controlled generation run evaluates end-to-end answer grounding on the same 50-question subset using the same prompt and **GPT-4o-mini** generator across all non-oracle and oracle arms. This supports a narrower claim about generated-answer grounding, specifically numeric recall, rather than broad production QA accuracy.
 
 ---
 
